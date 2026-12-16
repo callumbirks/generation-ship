@@ -1,6 +1,6 @@
 # Generation Ship: design
 
-**Status:** draft 4, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
+**Status:** draft 5, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
 
 ## 1. What this is
 
@@ -46,7 +46,8 @@ as a read-only archive, and a new voyage can start (§3).
 | Models | A **per-voyage distribution** over six mind models: Claude Haiku 5.5, GPT-6 Luna, Qwen3.8 Flash, DeepSeek V4.1 Flash 1017, GLM 5.3 Flash, MiniMax M3.1 Flash. Default: Haiku 10, the others 6 each. Claude Sonnet 5.5 for yearly reflections, coming of age, the chronicle and research judges (§13.2) |
 | Budget | Use as much of the **$200/month Anthropic credit** as possible, in ways that don't favour Haiku agents. OpenRouter credit for the rest (about $190/month at the default distribution) (§13.3) |
 | Stack | **Rust** simulation server, **Godot 4 (GDScript)** ship editor and viewer (§17.2) |
-| Hosting | An existing VPS running Dokploy. Invite-only spectator site at first, possibly a 24/7 stream later (§15, §17) |
+| Hosting | An existing VPS running Dokploy, for both the server and the 24/7 stream (§15, §17) |
+| Spectators | **The 24/7 stream (YouTube, Kick or similar) is the main audience.** A small invite-only web viewer, with codes issued by hand (§15) |
 | Religion | Fully emergent. Nothing at launch hints at it |
 | Audience | Researchers and spectators, read-only |
 
@@ -565,7 +566,7 @@ The exact IDs are confirmed in the M1 pilot.
 
 - **The distribution is chosen per voyage** in the voyage configuration, for example `{haiku: 10, luna: 6, qwen: 6,
   deepseek: 6, glm: 6, minimax: 6}`. The launch tool shows the cost estimate (§13.3) before starting.
-- **Default distribution: Haiku 10, the other five 6 each.** Haiku is somewhat larger so the voyage uses more of the
+- **Default distribution (confirmed): Haiku 10, the other five 6 each.** Haiku is somewhat larger so the voyage uses more of the
   Anthropic credit (§13.3). Every other model still gets a group big enough to compare.
 - Assignment is **balanced across class, role and sex**, so model family and position aren't confounded. Model
   family becomes a variable we can study.
@@ -682,12 +683,41 @@ delay (for example one ship-hour), so the live world can't be influenced from ou
 
 **Distribution:**
 
-- **Invite-only web viewer at first.** The Godot client exported to the web, served behind invite codes checked by
-  the spectator API.
-- **A 24/7 stream later (YouTube, Kick or similar).** The same client in a **broadcast mode**: an automatic camera
-  that follows notable events (conversations, conflict, alarms, births and deaths), a chronicle ticker and the ship
-  status. It needs a machine to render and encode around the clock. On a VPS without a GPU that means software
-  rendering. That's plausible for a 2D view, but needs testing before committing to it.
+- **The 24/7 stream is the main way people watch** (YouTube, Kick or similar). It uses the same client in **broadcast
+  mode** (below) and is part of the first voyage's launch, not an afterthought.
+- **A small invite-only web viewer.** The Godot client exported to the web, for people who want to explore: follow any
+  agent, scrub the timeline, browse archives. Invite codes are created and revoked by hand with a CLI command
+  (`tools invites create --note "..."`, `tools invites revoke`). The spectator API checks them.
+
+### 15.1 Broadcast mode
+
+The stream has to tell the story to people who can't click on anything:
+
+- **An automatic director** picks what to show from a ranked feed of notable events: conversations (especially
+  whispers and arguments), conflict, alarms, EVA work, births, deaths, Council meetings, someone alone somewhere they
+  shouldn't be. It holds a shot long enough to follow, cuts between scenes, and falls back to a slow tour of the ship
+  when nothing much is happening.
+- **Speech appears as captions**, and the followed agent's **private thoughts** appear beside them. The gap between
+  what someone thinks and what they say is the hook.
+- **Always on screen:** ship time and year, a ship-status strip (true values), a "now following" card (name, role,
+  class, model) and a ticker with the latest chronicle entry.
+- **The stream is shown on the same delay as other spectators.** Nothing from the stream or its chat ever reaches the
+  world (§12.6).
+
+### 15.2 Rendering the stream on the VPS
+
+The VPS has no GPU, so the plan is software rendering:
+
+- The Godot client runs with the **Compatibility renderer** (OpenGL) on a virtual X display (Xvfb), drawn by Mesa's
+  software renderer (llvmpipe).
+- **ffmpeg** captures that display, encodes it (x264) and pushes it over RTMP to the streaming platform. It runs as its
+  own Dokploy service next to the server, with a supervisor that restarts it if the client or the RTMP connection
+  drops.
+- **Budget for CPU:** a 2D view at 720p30 or 1080p30 should need a few cores, mostly for encoding. The art style and
+  resolution are chosen to fit what the VPS can sustain. It may need more cores than the VPS has today.
+- **This is a risk, so it's tested early:** a spike in M0 measures CPU use of the Godot client under Xvfb plus ffmpeg
+  on the VPS, at 720p and 1080p, before the viewer's look is fixed. If it's too heavy, the fallbacks are a lower
+  resolution or frame rate, a simpler visual style, or a small separate machine with a GPU.
 
 ## 16. Research instrumentation
 
@@ -722,7 +752,8 @@ logged as an event**, so analysis can account for them.
                              │  ├ agent runner ────┼──▶ OpenRouter      ├──▶ analysis (Python notebooks)
                              │  └ budget governor  │    (BYOK + credit) │
                              └──────────┬──────────┘                    │
-                                        └── spectator API (delayed, invite-only) ──▶ Godot viewer (web / stream)
+                                        └── spectator API (delayed) ──▶ Godot viewer (broadcast mode ──▶ ffmpeg ──▶ stream;
+                                                                                    web, invite-only)
 ```
 
 - **Event sourcing:** every state change is an event. A snapshot is taken every ship-day. Recovery means loading the
@@ -749,7 +780,7 @@ logged as an event**, so analysis can account for them.
 - a deterministic tick simulation of up to about 100 agents. Performance isn't a concern
 - lots of concurrent HTTP calls to OpenRouter
 - a ship you can build and play with in a real game engine
-- a viewer that works on the web (invite-only site) and as a stream
+- a viewer that can be streamed 24/7 from a VPS without a GPU, and also works on the web (invite-only site)
 - builds fast enough to iterate on, with a simple toolchain (no Gradle)
 
 **Decision: Rust for the simulation server, Godot 4 with GDScript for the editor and viewer.**
@@ -811,17 +842,14 @@ logged as an event**, so analysis can account for them.
 
 | # | Milestone | Shows that |
 |---|---|---|
-| M0 | Engine skeleton in Rust (`sim-core` + `server`): ship-file loading, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents. Godot ship editor with export and Playtest, minimal viewer. **No LLM.** | The world runs, the ship can be edited, and the decline in the systems is tuned right |
+| M0 | Engine skeleton in Rust (`sim-core` + `server`): ship-file loading, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents. Godot ship editor with export and Playtest, minimal viewer. **Streaming spike** on the VPS (§15.2). **No LLM.** | The world runs, the ship can be edited, the decline in the systems is tuned right, and streaming from the VPS is feasible |
 | M1 | 12 LLM agents (2 per mind model) with a small set of actions (move, say, work, eat, give, take, terminal). Intent/interrupt loop, memory v1, prompt lint, fiction-break detector, cost meter and estimator | Every model passes the pilot gate (§13.2), and measured cost per decision replaces the estimates |
 | M2 | All 40 at launch: Charter, classes, credits, rations, access control, voyage configuration with model distribution. Viewer v1 | Class shows up in behaviour |
 | M3 | Conflict: attack, restrain, brig, theft, tampering, forensics. EVA risk. Event generator | Scheming and enforcement are possible and visible |
 | M4 | Life cycle: ageing, partnerships, births, children, coming of age, wills, yearly reflection | Generations work |
-| M5 | Permanence: snapshots and migrations, budget governor, chronicle, delayed invite-only spectator site, archiving at arrival, Dokploy deployment. **Launch the first voyage** | The world can run for months unattended |
-| M6 | Research dashboards, research judges, branching experiments (the own-mind reflection experiment first), broadcast mode for streaming | The research questions can be answered |
+| M5 | Permanence: snapshots and migrations, budget governor, chronicle, delayed spectator feed, **broadcast mode and the 24/7 stream**, invite-only web viewer, archiving at arrival, Dokploy deployment. **Launch the first voyage** | The world can run for months unattended, and people can watch it |
+| M6 | Research dashboards, research judges, branching experiments (the own-mind reflection experiment first) | The research questions can be answered |
 
 ## 18. Open questions
 
-1. **Default distribution:** Haiku 10 and the others 6 each (§13.3), or another split?
-2. **Streaming host:** test software rendering on the VPS, or use a separate machine with a GPU, when streaming comes
-   up (M6).
-3. **Invites:** how invite codes are issued and revoked. Probably a small admin command on the server.
+None at the moment. New questions are added here as they come up.
