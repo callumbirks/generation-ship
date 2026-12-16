@@ -1,6 +1,6 @@
 # Generation Ship: design
 
-**Status:** draft 3, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
+**Status:** draft 4, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
 
 ## 1. What this is
 
@@ -45,7 +45,7 @@ as a read-only archive, and a new voyage can start (§3).
 | Framing | **Agents believe they are real people.** No meta framing anywhere they can see (§12.6) |
 | Models | A **per-voyage distribution** over six mind models: Claude Haiku 5.5, GPT-6 Luna, Qwen3.8 Flash, DeepSeek V4.1 Flash 1017, GLM 5.3 Flash, MiniMax M3.1 Flash. Default: Haiku 10, the others 6 each. Claude Sonnet 5.5 for yearly reflections, coming of age, the chronicle and research judges (§13.2) |
 | Budget | Use as much of the **$200/month Anthropic credit** as possible, in ways that don't favour Haiku agents. OpenRouter credit for the rest (about $190/month at the default distribution) (§13.3) |
-| Stack | Proposed: **Go** simulation server, **Godot 4 (GDScript)** ship editor and viewer (§17.2). Awaiting confirmation |
+| Stack | **Rust** simulation server, **Godot 4 (GDScript)** ship editor and viewer (§17.2) |
 | Hosting | An existing VPS running Dokploy. Invite-only spectator site at first, possibly a 24/7 stream later (§15, §17) |
 | Religion | Fully emergent. Nothing at launch hints at it |
 | Audience | Researchers and spectators, read-only |
@@ -715,8 +715,8 @@ logged as an event**, so analysis can account for them.
 ```
  Godot editor ──ship file──▶ ┌─────────────────────┐        ┌────────────────────────┐
  (ship design, playtest)     │ Simulation server   │──────▶ │ Voyage database        │
-                             │ (Go, deterministic, │ events │ (one SQLite file per   │
-                             │  seeded RNG)        │◀────── │  voyage)               │
+                             │ (Rust, determin-    │ events │ (one SQLite file per   │
+                             │  istic, seeded RNG) │◀────── │  voyage)               │
                              │  ├ engine           │        └───────────┬────────────┘
                              │  ├ STEWARD          │                    │
                              │  ├ agent runner ────┼──▶ OpenRouter      ├──▶ analysis (Python notebooks)
@@ -741,43 +741,68 @@ logged as an event**, so analysis can account for them.
 - **Voyages and archives:** each voyage is one SQLite database, plus its voyage configuration, ship file and the
   engine's git commit. At arrival the bundle is marked read-only and kept. Nothing in it is read by later voyages.
 
-### 17.2 Stack (proposed, awaiting confirmation)
+### 17.2 Stack
 
-**Requirements that decide it:**
+**Requirements that decided it:**
 
 - a long-running, headless server on a VPS
 - a deterministic tick simulation of up to about 100 agents. Performance isn't a concern
 - lots of concurrent HTTP calls to OpenRouter
 - a ship you can build and play with in a real game engine
 - a viewer that works on the web (invite-only site) and as a stream
-- fast builds and a simple toolchain (not Rust's compile times, not Gradle)
+- builds fast enough to iterate on, with a simple toolchain (no Gradle)
 
-**Proposal: Go for the simulation server, Godot 4 with GDScript for the editor and viewer.** That's the compiled
-language plus scripting language mix.
+**Decision: Rust for the simulation server, Godot 4 with GDScript for the editor and viewer.**
 
-- **Go server:** compiles in seconds to one static binary, so it's easy to deploy as a Dokploy container.
-  Goroutines make parallel LLM calls trivial. The standard library covers HTTP and JSON. OpenRouter's API is
-  OpenAI-compatible, so it needs no special client. Pure-Go SQLite needs no C toolchain. Game logic for a
-  tile-and-tick simulation is straightforward. The cost: Go is less expressive than C# or Rust for modelling game
-  state (no sum types), so events and actions are a bit more verbose.
-- **Godot (GDScript) for the ship editor:** decks are tile-map layers. Rooms, doors, terminals, containers and work
-  stations are scenes with exported properties (access level, acoustics, cabin stats). An editor plugin validates
-  the ship and exports a versioned **ship file** that the server loads. A **Playtest** button runs the Go server
-  locally on that ship with scripted agents and opens the viewer. You change the ship between voyages, and the live
-  voyage is never affected.
-- **Godot (GDScript) for the viewer:** one client for desktop, web and the stream. GDScript projects export to the
-  web. The viewer only renders state from the spectator API, so a scripting language is fine there.
-- **Why not one language everywhere?**
-  - **C# (.NET) in both the server and Godot** would let the editor run the real simulation in-process and share
-    types. But Godot 4 still can't export C# projects to the web (a prototype exists, with no release date), which
-    blocks the invite-only web viewer. It's a close second if that changes.
-  - **All in Godot**, with the simulation in GDScript on a headless Godot server, puts a data-heavy, always-on
-    backend (database, migrations, concurrent HTTP, budget governor) inside a game loop, with weaker testing and
-    tooling.
-  - **TypeScript** has no particular advantage once the viewer is Godot.
-  - **Rust** fits the server well, but you've ruled it out because of compile times.
-- **Shared contract between the two sides:** the ship file and the spectator API's event schema. Both are JSON with a
-  versioned schema, checked in tests on both sides. That's the only coupling.
+#### Why Rust
+
+- **Events, actions and perceptions are sum types.** The world is dozens of event variants (moved, door opened,
+  credits transferred, born, died...) and as many action and perception variants. Exhaustive `match` means adding a
+  variant shows every place that doesn't handle it yet, at compile time.
+- **Safe upgrades of a months-long world.** `serde` with versioned, tagged enums makes migrating snapshots in the
+  middle of a voyage, and reading old voyages in the viewer, much less likely to corrupt anything.
+- **Determinism by convention.** The simulation core uses only ordered collections (`BTreeMap`, `IndexMap`), never
+  `HashMap` iteration.
+- **Possible later:** godot-rust (gdext) could compile `sim-core` into the Godot editor, so Playtest runs the real
+  simulation in-process. Not needed at first. A local server process works.
+- Go was the alternative (faster builds, simpler concurrency). Rust won because the compiler catches mistakes in a
+  world that has to run for months, and because it's the language the owner enjoys.
+
+#### Keeping Rust builds fast
+
+- **Workspace split:**
+  - `sim-core`: the engine, STEWARD, ship model, events and snapshots. Pure and synchronous, with minimal
+    dependencies (`serde`, a seeded RNG). Most edits happen here, so most rebuilds are small.
+  - `server`: the tick loop driver, agent runner, OpenRouter client, budget governor, SQLite storage and spectator
+    API. Uses `tokio`, `reqwest` and `rusqlite` (bundled SQLite).
+  - `tools`: CLI tools for validating ship files, estimating costs, starting and archiving voyages.
+- **Faster linking:** `mold` (or `lld`) configured in `.cargo/config.toml` for development builds. `cargo check` and
+  rust-analyzer cover most of the edit loop.
+- **Tuning values are data:** decay rates, prices, risk chances, interrupt thresholds and similar live in a tuning
+  file loaded at startup. Balancing the world doesn't need recompiling.
+- **Docker:** cargo-chef layer caching, so deploying to Dokploy rebuilds only the workspace's own crates.
+
+#### Godot (GDScript): editor and viewer
+
+- **Ship editor:** decks are tile-map layers. Rooms, doors, terminals, containers and work stations are scenes with
+  exported properties (access level, acoustics, cabin stats). An editor plugin validates the ship and exports a
+  versioned **ship file** that the server loads. A **Playtest** button runs the server locally on that ship with
+  scripted agents and opens the viewer. You change the ship between voyages, and the live voyage is never affected.
+- **Viewer:** one client for desktop, web and the stream. GDScript projects export to the web. The viewer only
+  renders state from the spectator API, so a scripting language is fine there.
+
+#### Other options considered
+
+- **C# in both the server and Godot:** shared code, but Godot 4 still can't export C# projects to the web, which would
+  block the invite-only viewer.
+- **All in Godot** (the simulation in GDScript on a headless Godot server): puts a data-heavy, always-on backend inside
+  a game loop, with weaker testing and tooling.
+- **TypeScript:** no particular advantage once the viewer is Godot.
+
+#### Shared contract and storage
+
+- **Between server and Godot:** the ship file and the spectator API's event schema. Both are JSON with a versioned
+  schema. The schema is generated from the Rust types and checked in tests on both sides. That's the only coupling.
 - **Storage:** SQLite, one file per voyage. That makes archives trivial. The volume (tens of events per second at
   most) doesn't need Postgres.
 - **Analysis:** Python notebooks that read voyage databases directly.
@@ -786,7 +811,7 @@ language plus scripting language mix.
 
 | # | Milestone | Shows that |
 |---|---|---|
-| M0 | Engine skeleton in Go: ship-file loading, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents. Godot ship editor with export and Playtest, minimal viewer. **No LLM.** | The world runs, the ship can be edited, and the decline in the systems is tuned right |
+| M0 | Engine skeleton in Rust (`sim-core` + `server`): ship-file loading, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents. Godot ship editor with export and Playtest, minimal viewer. **No LLM.** | The world runs, the ship can be edited, and the decline in the systems is tuned right |
 | M1 | 12 LLM agents (2 per mind model) with a small set of actions (move, say, work, eat, give, take, terminal). Intent/interrupt loop, memory v1, prompt lint, fiction-break detector, cost meter and estimator | Every model passes the pilot gate (§13.2), and measured cost per decision replaces the estimates |
 | M2 | All 40 at launch: Charter, classes, credits, rations, access control, voyage configuration with model distribution. Viewer v1 | Class shows up in behaviour |
 | M3 | Conflict: attack, restrain, brig, theft, tampering, forensics. EVA risk. Event generator | Scheming and enforcement are possible and visible |
@@ -796,9 +821,7 @@ language plus scripting language mix.
 
 ## 18. Open questions
 
-1. **Stack:** confirm Go + Godot/GDScript (§17.2), or prefer C# everywhere and accept no web viewer until Godot ships
-   C# web export.
-2. **Default distribution:** Haiku 10 and the others 6 each (§13.3), or another split?
-3. **Streaming host:** test software rendering on the VPS, or use a separate machine with a GPU, when streaming comes
+1. **Default distribution:** Haiku 10 and the others 6 each (§13.3), or another split?
+2. **Streaming host:** test software rendering on the VPS, or use a separate machine with a GPU, when streaming comes
    up (M6).
-4. **Invites:** how invite codes are issued and revoked. Probably a small admin command on the server.
+3. **Invites:** how invite codes are issued and revoked. Probably a small admin command on the server.
