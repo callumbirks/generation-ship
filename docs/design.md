@@ -1,6 +1,6 @@
 # Generation Ship: design
 
-**Status:** draft 1, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
+**Status:** draft 2, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
 
 ## 1. What this is
 
@@ -36,7 +36,9 @@ over generations. Nobody plays it.
 | Reproduction | Yes. Partnerships, births, childhood, coming of age, inheritance (§11) |
 | Ship computer | **Not an LLM.** A deterministic system that does what it is configured to do (§6) |
 | LLM access | OpenRouter as the single API, with BYOK for Anthropic models (§13) |
-| Budget | About $200/month of Anthropic credit, plus optional OpenRouter credit for other models |
+| Clock | **1 real hour per ship-day** (§3) |
+| Models | **Half the agents on Claude Haiku 5.5, half on a mix of cheaper OpenRouter models** (such as GPT-6 Luna). Claude Sonnet 5.5 for yearly reflections, coming of age and the chronicle (§13.2) |
+| Budget | About $200/month of Anthropic credit, plus OpenRouter credit for the other half (about $100/month at launch) |
 | Audience | Researchers and spectators, read-only |
 
 ## 3. The voyage and time
@@ -47,11 +49,11 @@ Daily life and generations need different clocks, so the length of a day is sepa
 
 | Unit | Value (configurable) |
 |---|---|
-| Ship-day | Target **1–1.5 real hours** (the budget governor adjusts this, §13.3–13.4) |
+| Ship-day | **1 real hour** (the budget governor slows this only if spend runs over target, §13.4) |
 | Ship-year | **30 ship-days**, a game convention for ageing |
-| Generation (~25 years) | ~750 ship-days ≈ **1–1.5 real months** |
-| Lifespan (~70 years) | ≈ 3–4.5 real months |
-| 150-year voyage | 4,500 ship-days ≈ **6–9 real months** |
+| Generation (~25 years) | ~750 ship-days ≈ **1 real month** |
+| Lifespan (~70 years) | ≈ 3 real months |
+| 150-year voyage | 4,500 ship-days ≈ **6 real months** |
 
 A ship-day has a fixed rhythm the ship computer knows about: three 8-hour shifts, meal windows and a lights-down
 period. Whether anyone keeps to the rhythm is up to them.
@@ -497,7 +499,7 @@ OpenRouter credit.
 
 - OpenRouter's BYOK fee: according to its docs and its October 2025 announcement, a monthly free allowance (stated as
   1M BYOK requests per month), then a fee of 5% of the equivalent OpenRouter price, charged to OpenRouter credit.
-  **Our planned volume is about 350k calls/month, inside the free allowance.** These terms change, so check them
+  **Our planned BYOK volume is about 175k calls/month, well inside the free allowance.** These terms change, so check them
   before launch.
 - OpenRouter passes Anthropic's prompt caching through (`cache_control` breakpoints). Check cache-read token counts in
   the responses from the start.
@@ -506,14 +508,33 @@ OpenRouter credit.
 
 ### 13.2 Model roster
 
-- Each agent gets a fixed **"mind" model** from a configured roster, for life, so its personality stays consistent.
-  Assignment is **balanced across classes and roles**, so model family and class aren't confounded. This makes model
-  family a variable we can study.
-- Starting roster: **Claude Haiku 5.5** (through BYOK), plus 2–3 inexpensive models from other providers on
-  OpenRouter, picked for tool-calling reliability in a small pilot (M1).
-- A **shared reflection model** (Claude Sonnet 5.5) does yearly reflections, coming-of-age summaries and the
-  chronicle (§15). These calls are rare, so a stronger model is affordable.
-- Thinking is on but kept low (`effort: low`) for routine decisions. That's the main cost lever after caching.
+- Each agent gets a fixed **"mind" model** for life, so its personality stays consistent.
+- **The split is half Anthropic, half other providers:**
+
+  | Share | Mind model | Billed to |
+  |---|---|---|
+  | 50% | **Claude Haiku 5.5** | Anthropic credit (BYOK) |
+  | 50% | A mix of inexpensive OpenRouter models, starting with **GPT-6 Luna** plus 1–2 others chosen in the M1 pilot | OpenRouter credit |
+
+- Assignment is **balanced across class, role and sex** within each family, so model family and position aren't
+  confounded. Model family becomes a variable we can study.
+- Children who come of age are assigned with the same balancing rule, **regardless of their parents' models and of
+  cost**. Shifting newborns onto cheaper models to save money would confound generation with model family. If one
+  provider's budget gets tight, the budget governor slows the clock instead (§13.4).
+- **Sample sizes are small.** With 20 Haiku agents and 20 agents split across two or three other models, each
+  non-Anthropic group has only 7–10 agents at launch. Comparisons between Anthropic and non-Anthropic agents are
+  reasonable from the start. Comparisons between individual non-Anthropic models need more generations. To get there
+  faster, use fewer models in that half.
+- **Shared Anthropic models for rare, heavier calls:** Claude Sonnet 5.5 does yearly reflections, coming-of-age
+  summaries and the chronicle (§15).
+  - **Known tradeoff:** yearly reflection rewrites every agent's beliefs, values and life story, including agents
+    whose minds are other models. That lets one model family shape how everyone sees themselves, and it may make the
+    families more alike. To measure it, run a branched experiment (§17.1) where each agent reflects with its own mind
+    model, and compare how the two branches drift. If the effect is large, reconsider.
+- Thinking or reasoning is kept low for routine decisions (Haiku 5.5: `effort: low`; other models: their nearest
+  setting). That's the main cost lever after caching.
+- **Tool-calling reliability gate:** every model in the roster must pass an M1 pilot (malformed-call rate, whether it
+  can use the full action set, refusal rate on ordinary actions) before it gets a launch agent.
 
 ### 13.3 Cost estimate (to be checked in M1)
 
@@ -523,29 +544,37 @@ identity), about 500 output tokens including thinking.
 | Model (USD per 1M tokens, input/output) | ≈ cost per decision |
 |---|---|
 | Claude Haiku 5.5 ($0.10 / $0.50) | ~$0.0006 |
+| GPT-6 Luna on OpenRouter ($0.10 / $0.50, cached reads $0.01) | ~$0.0006 |
 | Claude Sonnet 5.5 ($2 / $10, cached reads $0.10) | ~$0.011 |
 | Claude Opus 5.5 ($4 / $20, cached reads $0.20) | ~$0.022 |
 
-**Volume:** 40 agents × ~12 decisions per ship-day × 720 ship-days per month (at 1 ship-day per real hour) ≈
-**345k decisions/month.**
+**Volume:** 40 agents × ~12 decisions per ship-day × 720 ship-days per month (1 ship-day per real hour) ≈
+**345k decisions/month**, half on each side.
 
-| Line | ≈ $/month |
-|---|---|
-| Decisions, all on Haiku 5.5 | ~$210 |
-| Yearly reflections (40 agents × 24 ship-years/month, ~$0.04 each on Sonnet 5.5) | ~$40 |
-| Daily chronicle (720/month, ~$0.05 each on Sonnet 5.5) | ~$40 |
-| **Total** | **~$290** |
+| Line | Billed to | ≈ $/month |
+|---|---|---|
+| Decisions: 20 agents on Haiku 5.5 (~173k) | Anthropic | ~$100 |
+| Yearly reflections (40 agents × 24 ship-years/month, ~$0.04 each on Sonnet 5.5) | Anthropic | ~$40 |
+| Daily chronicle (720/month, ~$0.05 each on Sonnet 5.5) | Anthropic | ~$40 |
+| **Anthropic total** | | **~$180** of the $200 |
+| Decisions: 20 agents on OpenRouter models (~173k, at GPT-6 Luna prices) | OpenRouter | **~$100** |
 
-That is over the Anthropic budget at 1 real hour per ship-day. At **1.5 real hours per ship-day** it comes to about
-$190/month, which fits. Other options: put some agents on cheaper OpenRouter models, or use fewer check-in interrupts. The
-**population roughly doubles costs** as generations grow. Children cost nothing until 14.
+Other OpenRouter models in the mix may cost more or less than GPT-6 Luna. OpenRouter also charges a fee on credit
+purchases. Check both when the roster is final.
 
-**Sonnet-class models for routine decisions don't fit this budget** (they would cost about $3–4k/month), so routine
-decisions use Haiku-class models.
+**Growth:** costs grow with the number of adult agents (children cost nothing until 14), and reflections grow with
+them. At about 45 adults the Anthropic side reaches $200/month at 1 real hour per ship-day. After that, the budget
+governor slows the clock, unless the Anthropic budget is raised or the chronicle moves to a cheaper model. An
+estimate of when this happens is in M4, once birth rates are visible.
+
+**Sonnet-class models for routine decisions don't fit this budget** (about $3–4k/month), so routine decisions use
+Haiku-class models.
 
 ### 13.4 Budget governor
 
-- Target spend: per month, per provider. The governor tracks actual spend from the usage figures in each response.
+- Target spend: per month, **per provider** (Anthropic through BYOK, OpenRouter credit). The governor tracks actual
+  spend from the usage figures in each response. The clock is shared, so **whichever provider is most over its pace
+  sets the clock speed.**
 - **It adjusts clock speed** (real seconds per ship-day) to stay on target, so the world slows down rather than
   getting worse. A hard cap pauses the world.
 - Limits per agent and per conversation (turns per ship-hour) stop one chatty pair from using up the budget.
@@ -645,7 +674,8 @@ logged as an event**, so analysis can account for them.
 2. **After arrival:** planetfall as phase 2 (a new map, the same society), a new voyage, or the end of the world as
    a finished archive?
 3. **Engine language:** TypeScript (recommended) or Kotlin (the language you know best)?
-4. **Model roster:** which non-Anthropic models? Pick in the M1 pilot based on tool-calling reliability and cost.
+4. **The rest of the non-Anthropic roster:** GPT-6 Luna plus which 1–2 others? Pick in the M1 pilot based on
+   tool-calling reliability and cost. Fewer models means a bigger sample for each.
 5. **Hosting:** a home server or a small VPS for the always-on engine? Who can see the spectator site: public, or
    invite-only?
 6. **Children at launch:** about 6 children start generation two early, but they also make generation one more
