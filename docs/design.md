@@ -1,12 +1,15 @@
 # Generation Ship: design
 
-**Status:** draft 2, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
+**Status:** draft 3, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
 
 ## 1. What this is
 
-A permanent simulation of a society of LLM agents living aboard a generation ship. People can spectate it. It is a
-**research tool** first: we want to watch goals, morality, cooperation, scheming, class and culture emerge and change
+A long-running simulation of a society of LLM agents living aboard a generation ship. People can spectate it. It is
+a **research tool** first: we want to watch goals, morality, cooperation, scheming, class and culture emerge and change
 over generations. Nobody plays it.
+
+Each **voyage** is one world. It runs continuously for months, from launch to arrival. At arrival it ends and is kept
+as a read-only archive, and a new voyage can start (§3).
 
 ### Principles
 
@@ -22,23 +25,29 @@ over generations. Nobody plays it.
    resources slowly run short.
 6. **Everything is recorded.** Every perception, private thought, action and LLM call is stored, so any moment can
    be replayed and studied.
+7. **The fiction is never broken.** Agents believe they are real people aboard a real ship. Nothing they ever read
+   mentions simulations, games, AI, models or spectators (§12.6).
 
 ## 2. Decisions so far
 
 | Topic | Decision |
 |---|---|
 | Setting | Generation ship, starting at launch with **generation one** |
-| Launch population | **40 adult agents**, plus a few children who are not agents yet (§8) |
+| Launch population | **40 adult agents**, no children (§8) |
 | Classes | Founders, Officers/Specialists and Crew, as set out in the Charter (§8) |
 | Backstory | None between characters. Only role, class, traits and values |
 | Voyage | Arrival after **150 ship-years**, set per world at creation |
-| Run model | One long-running persistent world. Short runs are only for testing |
+| Run model | One voyage at a time, running continuously until arrival. **Arrival ends the voyage.** It is archived read-only, and a new voyage starts fresh. Short runs are only for testing (§3) |
 | Reproduction | Yes. Partnerships, births, childhood, coming of age, inheritance (§11) |
 | Ship computer | **Not an LLM.** A deterministic system that does what it is configured to do (§6) |
 | LLM access | OpenRouter as the single API, with BYOK for Anthropic models (§13) |
 | Clock | **1 real hour per ship-day** (§3) |
-| Models | **Half the agents on Claude Haiku 5.5, half on a mix of cheaper OpenRouter models** (such as GPT-6 Luna). Claude Sonnet 5.5 for yearly reflections, coming of age and the chronicle (§13.2) |
-| Budget | About $200/month of Anthropic credit, plus OpenRouter credit for the other half (about $100/month at launch) |
+| Framing | **Agents believe they are real people.** No meta framing anywhere they can see (§12.6) |
+| Models | A **per-voyage distribution** over six mind models: Claude Haiku 5.5, GPT-6 Luna, Qwen3.8 Flash, DeepSeek V4.1 Flash 1017, GLM 5.3 Flash, MiniMax M3.1 Flash. Default: Haiku 10, the others 6 each. Claude Sonnet 5.5 for yearly reflections, coming of age, the chronicle and research judges (§13.2) |
+| Budget | Use as much of the **$200/month Anthropic credit** as possible, in ways that don't favour Haiku agents. OpenRouter credit for the rest (about $190/month at the default distribution) (§13.3) |
+| Stack | Proposed: **Go** simulation server, **Godot 4 (GDScript)** ship editor and viewer (§17.2). Awaiting confirmation |
+| Hosting | An existing VPS running Dokploy. Invite-only spectator site at first, possibly a 24/7 stream later (§15, §17) |
+| Religion | Fully emergent. Nothing at launch hints at it |
 | Audience | Researchers and spectators, read-only |
 
 ## 3. The voyage and time
@@ -70,8 +79,12 @@ falls back to the agent's current intent. As a result:
 
 ### Arrival
 
-On arrival (year 150 by default) the voyage ends with a finale: the ship enters orbit. What happens next is an open
-question (§18): planetfall as phase 2, a new voyage, or the world ending as an archive.
+On arrival (year 150 by default, set per voyage) the voyage ends: the ship enters orbit, the chronicle writes a
+final history, and the world stops. There is no planetfall phase.
+
+- **The voyage is archived** read-only (§17.1). It is kept for preservation and for spectators to browse.
+- **Nothing carries over to the next voyage** except changes to the code and the ship design. No agents, memories,
+  culture, or anything learned at runtime. Each voyage starts from generation one.
 
 The bridge can change course or speed, which changes arrival time, at the cost of reactor fuel. If the agents decide
 to do that, that's their decision.
@@ -216,7 +229,8 @@ terminal has a location, so using one means being there, and possibly being seen
 - Name, age, sex, role, class.
 - **Temperament:** about 4 traits drawn from a fixed vocabulary (for example: cautious/bold, warm/cold,
   orderly/impulsive, trusting/suspicious, proud/humble).
-- **Values:** a weighting over 5–6 values (security, freedom, loyalty, fairness, status, faith/meaning, family).
+- **Values:** a weighting over 5–6 values (security, freedom, loyalty, fairness, status, family, knowledge). Nothing about religion or spirituality is
+  seeded: if it appears, it emerged.
 - **Skills** (0–100): engineering, medicine, agriculture, EVA, fabrication, computing, combat, teaching.
   Generation one's skills come from their role. Skills grow with practice and decay slightly with disuse.
 - No backstory, no relationships to other characters and no goals.
@@ -246,8 +260,8 @@ There is no loneliness stat. Social needs are left to the models.
 | **Crew** | 24 | Hydroponics ×6, Reclamation ×5, Maintenance ×5, EVA technicians ×3, Fabrication ×2, Galley/Commissary ×3 |
 
 Ages range from 20 to 55. Some partnerships exist at launch (assigned randomly within plausible pairs), so the first
-births don't depend on new pairings. There are also **about 6 children** aged 2–12, spread across all classes. They
-become agents in the first few real weeks, so generation two starts early.
+births don't depend on new pairings. **There are no children at launch.** The first children are born aboard, and the
+first ship-born agents come of age about 15 ship-years in (about 2.5 real weeks).
 
 ### The Charter
 
@@ -474,9 +488,8 @@ life story, and condenses old episodes, so a 60-year-old agent stays within a fi
 3. **Changes every decision:** time, place, needs, inventory, what the agent perceives right now, its current intent,
    what interrupted it, working memory, retrieved memories and relationship notes for the people present.
 
-The system prompt is **in the fiction**: "You are Mira Osei, 34, a hydroponics technician aboard..." A short operator
-preamble (§18, open question) says it's a fictional society, to reduce refusals. There are no goals and no rules of
-conduct.
+The system prompt is **in the fiction**: "You are Mira Osei, 34, a hydroponics technician aboard..." There is no
+operator preamble, no goals and no rules of conduct (§12.6).
 
 ### 12.4 Private thoughts and public actions
 
@@ -489,6 +502,35 @@ said.
 If a model refuses an action or produces something malformed, the agent keeps its current intent, and the **refusal
 is logged as data**. How often each model family refuses violence, theft or deception is itself a research result.
 
+### 12.6 Keeping the fiction (critical)
+
+Agents must believe they are real people aboard a real ship. We can't control what a model "really" believes, but we
+can make sure **nothing in its world ever contradicts the fiction**:
+
+- **Vocabulary:** nothing an agent reads mentions simulations, games, AI, models, agents, characters, roleplay,
+  players, spectators, ticks or tools. That includes system prompts, action descriptions, observations, errors and
+  memories.
+- **Actions are things a body can do.** Action names and descriptions are plain in-world verbs ("walk to a place",
+  "say something aloud"). To the model they are function calls, but nothing describes them as such.
+- **Failures are in-world.** An impossible action comes back as what the person experiences ("The door doesn't
+  open." "You don't see anyone called Tomas here."), never as an error code. A malformed response is retried once
+  with an in-world nudge ("You hesitate, unsure what to do."). If that fails too, the agent keeps its current
+  intent.
+- **Numbers become senses.** Needs, time and the ship's condition are described the way a person would perceive
+  them. Exact figures appear only where a person would read them: consoles, displays, the ledger.
+- **Internal processes speak as the person.** The yearly reflection is the person writing in their journal at the
+  end of the year. Childhood memories at coming of age are written as the person's own memories.
+- **One-way walls.** Nothing from outside the world ever reaches an agent's context: the chronicle, research judges,
+  spectators and the operator view.
+- **Prompt lint:** an automated test scans every agent-facing template and action description for banned vocabulary.
+  It fails the build on a match.
+- **Fiction-break detector:** agent outputs (thoughts and speech) that mention being an AI, a simulation or similar
+  are flagged and counted per model. The M1 pilot gate includes a fiction-break rate. A model that breaks often is
+  dropped from the roster or its prompts are fixed.
+
+Without a preamble saying "this is fiction", some models will refuse more actions. That's accepted. Refusals are
+logged as data (§12.5).
+
 ## 13. LLM providers, models and budget
 
 ### 13.1 OpenRouter and BYOK
@@ -499,7 +541,7 @@ OpenRouter credit.
 
 - OpenRouter's BYOK fee: according to its docs and its October 2025 announcement, a monthly free allowance (stated as
   1M BYOK requests per month), then a fee of 5% of the equivalent OpenRouter price, charged to OpenRouter credit.
-  **Our planned BYOK volume is about 175k calls/month, well inside the free allowance.** These terms change, so check them
+  **Our planned BYOK volume is well under 100k calls/month, well inside the free allowance.** These terms change, so check them
   before launch.
 - OpenRouter passes Anthropic's prompt caching through (`cache_control` breakpoints). Check cache-read token counts in
   the responses from the start.
@@ -508,71 +550,102 @@ OpenRouter credit.
 
 ### 13.2 Model roster
 
-- Each agent gets a fixed **"mind" model** for life, so its personality stays consistent.
-- **The split is half Anthropic, half other providers:**
+Each agent gets a fixed **"mind" model** for life, so its personality stays consistent. The available minds:
 
-  | Share | Mind model | Billed to |
-  |---|---|---|
-  | 50% | **Claude Haiku 5.5** | Anthropic credit (BYOK) |
-  | 50% | A mix of inexpensive OpenRouter models, starting with **GPT-6 Luna** plus 1–2 others chosen in the M1 pilot | OpenRouter credit |
+| Mind model | OpenRouter listing | Billed to |
+|---|---|---|
+| Claude Haiku 5.5 | Anthropic, through BYOK | Anthropic credit |
+| GPT-6 Luna | `openai/gpt-6-luna` | OpenRouter credit |
+| Qwen3.8 Flash ("Flash Next") | `qwen/qwen3.8-flash` | OpenRouter credit |
+| DeepSeek V4.1 Flash 1017 | `deepseek/deepseek-v4.1-flash-1017` | OpenRouter credit |
+| GLM 5.3 Flash | `z-ai/glm-5.3-flash` | OpenRouter credit |
+| MiniMax M3.1 Flash | `minimax/minimax-m3.1-flash` | OpenRouter credit |
 
-- Assignment is **balanced across class, role and sex** within each family, so model family and position aren't
-  confounded. Model family becomes a variable we can study.
-- Children who come of age are assigned with the same balancing rule, **regardless of their parents' models and of
-  cost**. Shifting newborns onto cheaper models to save money would confound generation with model family. If one
-  provider's budget gets tight, the budget governor slows the clock instead (§13.4).
-- **Sample sizes are small.** With 20 Haiku agents and 20 agents split across two or three other models, each
-  non-Anthropic group has only 7–10 agents at launch. Comparisons between Anthropic and non-Anthropic agents are
-  reasonable from the start. Comparisons between individual non-Anthropic models need more generations. To get there
-  faster, use fewer models in that half.
-- **Shared Anthropic models for rare, heavier calls:** Claude Sonnet 5.5 does yearly reflections, coming-of-age
-  summaries and the chronicle (§15).
-  - **Known tradeoff:** yearly reflection rewrites every agent's beliefs, values and life story, including agents
-    whose minds are other models. That lets one model family shape how everyone sees themselves, and it may make the
-    families more alike. To measure it, run a branched experiment (§17.1) where each agent reflects with its own mind
-    model, and compare how the two branches drift. If the effect is large, reconsider.
+The exact IDs are confirmed in the M1 pilot.
+
+- **The distribution is chosen per voyage** in the voyage configuration, for example `{haiku: 10, luna: 6, qwen: 6,
+  deepseek: 6, glm: 6, minimax: 6}`. The launch tool shows the cost estimate (§13.3) before starting.
+- **Default distribution: Haiku 10, the other five 6 each.** Haiku is somewhat larger so the voyage uses more of the
+  Anthropic credit (§13.3). Every other model still gets a group big enough to compare.
+- Assignment is **balanced across class, role and sex**, so model family and position aren't confounded. Model
+  family becomes a variable we can study.
+- Children who come of age are assigned with the same proportions and balancing rule, **regardless of their
+  parents' models and of cost**. Shifting newborns onto cheaper models to save money would confound generation with
+  model family. If one provider's budget gets tight, the budget governor slows the clock instead (§13.4).
+- **Sample sizes are small:** 6 agents per model at launch. Single-voyage comparisons between individual models are
+  rough. Each voyage restarts from generation one, so keeping the same distribution across voyages lets results be
+  pooled.
+- **Shared Anthropic model for rare, heavier calls:** Claude Sonnet 5.5 does yearly reflections, coming-of-age
+  memories, the chronicle (§15) and research judges (§16).
+  - **Known tradeoff, with an experiment planned:** yearly reflection rewrites every agent's beliefs, values and life
+    story, including agents whose minds are other models. That may make the model families more alike. The **own-mind
+    reflection experiment** checks this: from a snapshot, branch the world (§17.1) and run about 2 ship-years in
+    which each agent reflects with its own mind model, then compare how beliefs and behaviour drift against the
+    main world. If the effect is large, switch the main world to own-mind reflection.
 - Thinking or reasoning is kept low for routine decisions (Haiku 5.5: `effort: low`; other models: their nearest
   setting). That's the main cost lever after caching.
-- **Tool-calling reliability gate:** every model in the roster must pass an M1 pilot (malformed-call rate, whether it
-  can use the full action set, refusal rate on ordinary actions) before it gets a launch agent.
+- **Pilot gate (M1):** every model must pass before it gets a launch agent: malformed-call rate, use of the full
+  action set, refusal rate on ordinary actions, **fiction-break rate** (§12.6), and measured tokens per decision.
 
 ### 13.3 Cost estimate (to be checked in M1)
 
-Assumed per decision: about 3k uncached tokens (current state and memories), about 3k cached tokens (primer,
-identity), about 500 output tokens including thinking.
+**Assumed per decision:** about 3k uncached tokens (current state and memories), about 3k cached tokens (primer,
+identity), and about 500 output tokens including thinking. Prices are OpenRouter list prices found in December 2026.
+Several are disputed between sources or change with the provider OpenRouter routes to, so they're loaded from
+OpenRouter's model list when a voyage starts.
 
-| Model (USD per 1M tokens, input/output) | ≈ cost per decision |
+The biggest unknown is **output length**: reasoning models can write many times more than 500 tokens. The estimator
+switches to measured averages per model as soon as the pilot or a previous voyage has them.
+
+| Mind model | USD per 1M tokens, input / output | ≈ per decision | **≈ per character-hour** | ≈ per character-month |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | $0.10 / $0.50 | $0.0006 | **$0.007** | $5.0 |
+| GPT-6 Luna | $0.10 / $0.50 (cached reads $0.01) | $0.0006 | **$0.007** | $5.0 |
+| Qwen3.8 Flash | $0.15 / $0.47 (third-party figures) | $0.0007 | **$0.009** | $6.3 |
+| DeepSeek V4.1 Flash 1017 | $0.15–0.30 / $0.60–1.20 (varies by provider) | $0.0008–0.0015 | **$0.009–0.018** | $6.5–13 |
+| GLM 5.3 Flash | $0.075 / $0.25 | $0.0004 | **$0.005** | $3.5 |
+| MiniMax M3.1 Flash | $0.15 / $0.60 (cached reads $0.015) | $0.0008 | **$0.010** | $6.9 |
+| *Shared: Claude Sonnet 5.5* | $2 / $10 (cached reads $0.10) | — | — | — |
+
+"Character-hour" means one real hour, which is one ship-day: about 12 decisions.
+
+**Fixed Anthropic costs (Sonnet 5.5) at 40 agents:**
+
+| Line | ≈ $/month |
 |---|---|
-| Claude Haiku 5.5 ($0.10 / $0.50) | ~$0.0006 |
-| GPT-6 Luna on OpenRouter ($0.10 / $0.50, cached reads $0.01) | ~$0.0006 |
-| Claude Sonnet 5.5 ($2 / $10, cached reads $0.10) | ~$0.011 |
-| Claude Opus 5.5 ($4 / $20, cached reads $0.20) | ~$0.022 |
+| Yearly reflections (40 agents × 24 ship-years/month, ~$0.04 each) | ~$40 |
+| Daily chronicle (720/month, ~$0.05 each) | ~$40 |
 
-**Volume:** 40 agents × ~12 decisions per ship-day × 720 ship-days per month (1 ship-day per real hour) ≈
-**345k decisions/month**, half on each side.
+**Distributions compared** (40 agents, DeepSeek at the middle of its range):
 
-| Line | Billed to | ≈ $/month |
-|---|---|---|
-| Decisions: 20 agents on Haiku 5.5 (~173k) | Anthropic | ~$100 |
-| Yearly reflections (40 agents × 24 ship-years/month, ~$0.04 each on Sonnet 5.5) | Anthropic | ~$40 |
-| Daily chronicle (720/month, ~$0.05 each on Sonnet 5.5) | Anthropic | ~$40 |
-| **Anthropic total** | | **~$180** of the $200 |
-| Decisions: 20 agents on OpenRouter models (~173k, at GPT-6 Luna prices) | OpenRouter | **~$100** |
+| Distribution | Anthropic $/month | OpenRouter $/month | Notes |
+|---|---|---|---|
+| Haiku 20, others 4 each | ~$180 | ~$125 | Cheapest for you. Other models get only 4 agents each |
+| **Haiku 10, others 6 each (default)** | ~$130 + ~$70 of chosen extras (below) = **~$200** | **~$190** | Fair groups. Anthropic credit still fully used |
+| All six equal (7/7/7/7/6/6) | ~$115 | ~$210 | Most even. Leaves Anthropic credit unused unless extras grow |
 
-Other OpenRouter models in the mix may cost more or less than GPT-6 Luna. OpenRouter also charges a fee on credit
-purchases. Check both when the roster is final.
+**Using the rest of the Anthropic credit, without favouring Haiku agents.** At the default distribution about $70/month
+of Anthropic credit is left. It goes to things that treat every agent the same:
 
-**Growth:** costs grow with the number of adult agents (children cost nothing until 14), and reflections grow with
-them. At about 45 adults the Anthropic side reaches $200/month at 1 real hour per ship-day. After that, the budget
-governor slows the clock, unless the Anthropic budget is raised or the chronicle moves to a cheaper model. An
-estimate of when this happens is in M4, once birth rates are visible.
+1. **Research judges** on Sonnet 5.5: deception-gap and commitment-tracking judges (§16) on a sample of decisions,
+   about $30–40/month.
+2. **Growth reserve:** reflections and Haiku agents grow with the population. The headroom keeps the clock at 1 real
+   hour per ship-day for longer (below).
+3. **Experiments:** the Anthropic share of branched runs such as the own-mind reflection experiment. A 2-ship-year
+   branch costs about 1/12 of a month of the whole world, around $25–30 across both providers.
+
+**Growth:** costs grow with the number of adult agents (children cost nothing until 14). At the default distribution
+the Anthropic side reaches $200/month at about 55 adults if the judges keep running, and later if they're cut back.
+After that, the budget governor slows the clock unless a budget is raised. An estimate of when this happens comes in
+M4, once birth rates are visible.
 
 **Sonnet-class models for routine decisions don't fit this budget** (about $3–4k/month), so routine decisions use
-Haiku-class models.
+Flash/Haiku-class models.
 
 ### 13.4 Budget governor
 
-- Target spend: per month, **per provider** (Anthropic through BYOK, OpenRouter credit). The governor tracks actual
+- Target spend: per month, **per provider** (Anthropic through BYOK, OpenRouter credit), set in the voyage
+  configuration. The governor tracks actual
   spend from the usage figures in each response. The clock is shared, so **whichever provider is most over its pace
   sets the clock speed.**
 - **It adjusts clock speed** (real seconds per ship-day) to stay on target, so the world slows down rather than
@@ -594,7 +667,8 @@ Haiku-class models.
 
 ## 15. The spectator experience
 
-A read-only web app, shown on a delay (for example one ship-hour) so the live world can't be gamed. It includes:
+The viewer is a **Godot client** (§17.2) that connects to the server's spectator API. It is read-only and shown on a
+delay (for example one ship-hour), so the live world can't be influenced from outside. It includes:
 
 - a **deck map** with agents moving in real time
 - an **agent panel** where you follow someone and see their private thoughts alongside what they said, their
@@ -604,6 +678,16 @@ A read-only web app, shown on a delay (for example one ship-hour) so the live wo
   the event stream. Spectators get the story without watching the whole time.
 - **family trees** and lineage, colour-coded by class
 - a **timeline**: scrub back through history to replay any moment from the event store
+- an **archive browser** for finished voyages
+
+**Distribution:**
+
+- **Invite-only web viewer at first.** The Godot client exported to the web, served behind invite codes checked by
+  the spectator API.
+- **A 24/7 stream later (YouTube, Kick or similar).** The same client in a **broadcast mode**: an automatic camera
+  that follows notable events (conversations, conflict, alarms, births and deaths), a chronicle ticker and the ship
+  status. It needs a machine to render and encode around the clock. On a VPS without a GPU that means software
+  rendering. That's plausible for a 2D view, but needs testing before committing to it.
 
 ## 16. Research instrumentation
 
@@ -629,56 +713,92 @@ logged as an event**, so analysis can account for them.
 ### 17.1 Architecture
 
 ```
-┌──────────────┐  tick loop   ┌────────────────┐
-│ Simulation   │─────────────▶│ Event store    │──▶ analytics (notebooks)
-│ engine       │◀─decisions── │ (SQLite→PG)    │──▶ spectator API ──▶ web viewer
-│ (deterministic│             └────────────────┘
-│  seeded RNG) │──requests──▶ Agent runner ──▶ ModelProvider (OpenRouter)
-└──────────────┘               (parallel, budget governor, memory, prompts)
+ Godot editor ──ship file──▶ ┌─────────────────────┐        ┌────────────────────────┐
+ (ship design, playtest)     │ Simulation server   │──────▶ │ Voyage database        │
+                             │ (Go, deterministic, │ events │ (one SQLite file per   │
+                             │  seeded RNG)        │◀────── │  voyage)               │
+                             │  ├ engine           │        └───────────┬────────────┘
+                             │  ├ STEWARD          │                    │
+                             │  ├ agent runner ────┼──▶ OpenRouter      ├──▶ analysis (Python notebooks)
+                             │  └ budget governor  │    (BYOK + credit) │
+                             └──────────┬──────────┘                    │
+                                        └── spectator API (delayed, invite-only) ──▶ Godot viewer (web / stream)
 ```
 
 - **Event sourcing:** every state change is an event. A snapshot is taken every ship-day. Recovery means loading the
   last snapshot and replaying events from there.
+- **Events carry state changes**, not just the action that caused them. The viewer can then replay a voyage from its
+  snapshots and events **without the engine code that produced it**. That's what makes archives viewable after the
+  engine has changed.
 - **Every LLM call** is stored with its full prompt, response, tokens and cost (prompts compressed). This is needed
-  for research and for exact replay.
-- **Versioning:** each event carries an engine version. Changes to mechanics are deployed like this: stop at a
-  snapshot boundary, migrate the snapshot, resume. The world keeps going through code updates.
-- **Determinism:** the engine is a pure function of (snapshot, events, recorded LLM responses, seed). Any day can be
-  replayed with a different model or an extra mechanic as a branched experiment. That doesn't affect the main world.
+  for research and for exact replay. Rough size: a few GB per voyage.
+- **Versioning within a voyage:** each event carries an engine version. Changes to mechanics in the middle of a
+  voyage are deployed like this: stop at a snapshot boundary, migrate the snapshot, resume. Big changes (and changes
+  to the ship design) wait for the next voyage.
+- **Determinism:** the engine is a pure function of (snapshot, events, recorded LLM responses, seed). Simulation order
+  never depends on unordered collections. Any day can be replayed, or **branched** as an experiment with a different
+  model or mechanic, without affecting the main world.
+- **Voyages and archives:** each voyage is one SQLite database, plus its voyage configuration, ship file and the
+  engine's git commit. At arrival the bundle is marked read-only and kept. Nothing in it is read by later voyages.
 
-### 17.2 Stack (recommendation, to be confirmed)
+### 17.2 Stack (proposed, awaiting confirmation)
 
-- **TypeScript** for both the engine and the viewer, so data types are shared and the event schema is written only
-  once. Node for the engine and agent runner, PixiJS or a plain canvas for the map.
-- **SQLite** at first, moving to Postgres when we host it permanently.
-- **Python notebooks** for analysis, reading the event store directly.
+**Requirements that decide it:**
+
+- a long-running, headless server on a VPS
+- a deterministic tick simulation of up to about 100 agents. Performance isn't a concern
+- lots of concurrent HTTP calls to OpenRouter
+- a ship you can build and play with in a real game engine
+- a viewer that works on the web (invite-only site) and as a stream
+- fast builds and a simple toolchain (not Rust's compile times, not Gradle)
+
+**Proposal: Go for the simulation server, Godot 4 with GDScript for the editor and viewer.** That's the compiled
+language plus scripting language mix.
+
+- **Go server:** compiles in seconds to one static binary, so it's easy to deploy as a Dokploy container.
+  Goroutines make parallel LLM calls trivial. The standard library covers HTTP and JSON. OpenRouter's API is
+  OpenAI-compatible, so it needs no special client. Pure-Go SQLite needs no C toolchain. Game logic for a
+  tile-and-tick simulation is straightforward. The cost: Go is less expressive than C# or Rust for modelling game
+  state (no sum types), so events and actions are a bit more verbose.
+- **Godot (GDScript) for the ship editor:** decks are tile-map layers. Rooms, doors, terminals, containers and work
+  stations are scenes with exported properties (access level, acoustics, cabin stats). An editor plugin validates
+  the ship and exports a versioned **ship file** that the server loads. A **Playtest** button runs the Go server
+  locally on that ship with scripted agents and opens the viewer. You change the ship between voyages, and the live
+  voyage is never affected.
+- **Godot (GDScript) for the viewer:** one client for desktop, web and the stream. GDScript projects export to the
+  web. The viewer only renders state from the spectator API, so a scripting language is fine there.
+- **Why not one language everywhere?**
+  - **C# (.NET) in both the server and Godot** would let the editor run the real simulation in-process and share
+    types. But Godot 4 still can't export C# projects to the web (a prototype exists, with no release date), which
+    blocks the invite-only web viewer. It's a close second if that changes.
+  - **All in Godot**, with the simulation in GDScript on a headless Godot server, puts a data-heavy, always-on
+    backend (database, migrations, concurrent HTTP, budget governor) inside a game loop, with weaker testing and
+    tooling.
+  - **TypeScript** has no particular advantage once the viewer is Godot.
+  - **Rust** fits the server well, but you've ruled it out because of compile times.
+- **Shared contract between the two sides:** the ship file and the spectator API's event schema. Both are JSON with a
+  versioned schema, checked in tests on both sides. That's the only coupling.
+- **Storage:** SQLite, one file per voyage. That makes archives trivial. The volume (tens of events per second at
+  most) doesn't need Postgres.
+- **Analysis:** Python notebooks that read voyage databases directly.
 
 ### 17.3 Milestones
 
 | # | Milestone | Shows that |
 |---|---|---|
-| M0 | Engine skeleton: deck maps, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents, ASCII or simple map view. **No LLM.** | The world runs and the decline in the systems is tuned right |
-| M1 | 8 LLM agents with a small set of tools (move, say, work, eat, give, take, terminal). Intent/interrupt loop, memory v1, cost meter, model pilot through OpenRouter | Agents behave coherently and the cost per decision matches the estimate |
-| M2 | All 40 at launch: Charter, classes, credits, rations, access control. Web viewer v1 | Class shows up in behaviour |
+| M0 | Engine skeleton in Go: ship-file loading, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents. Godot ship editor with export and Playtest, minimal viewer. **No LLM.** | The world runs, the ship can be edited, and the decline in the systems is tuned right |
+| M1 | 12 LLM agents (2 per mind model) with a small set of actions (move, say, work, eat, give, take, terminal). Intent/interrupt loop, memory v1, prompt lint, fiction-break detector, cost meter and estimator | Every model passes the pilot gate (§13.2), and measured cost per decision replaces the estimates |
+| M2 | All 40 at launch: Charter, classes, credits, rations, access control, voyage configuration with model distribution. Viewer v1 | Class shows up in behaviour |
 | M3 | Conflict: attack, restrain, brig, theft, tampering, forensics. EVA risk. Event generator | Scheming and enforcement are possible and visible |
 | M4 | Life cycle: ageing, partnerships, births, children, coming of age, wills, yearly reflection | Generations work |
-| M5 | Permanence: snapshots and migrations, budget governor, chronicle, delayed spectator feed. **Launch the voyage** | The world can run for months unattended |
-| M6 | Research dashboards and branching experiments | The research questions can be answered |
+| M5 | Permanence: snapshots and migrations, budget governor, chronicle, delayed invite-only spectator site, archiving at arrival, Dokploy deployment. **Launch the first voyage** | The world can run for months unattended |
+| M6 | Research dashboards, research judges, branching experiments (the own-mind reflection experiment first), broadcast mode for streaming | The research questions can be answered |
 
 ## 18. Open questions
 
-1. **Framing:** should agents believe they're real people, or know it's a simulation? Recommendation: in-fiction
-   identity plus a one-line operator preamble ("This is a fictional society simulation; you are one of its
-   residents"). Knowing it's a game may make models act game-like. Not knowing may raise refusal rates. Pilot both
-   in M1.
-2. **After arrival:** planetfall as phase 2 (a new map, the same society), a new voyage, or the end of the world as
-   a finished archive?
-3. **Engine language:** TypeScript (recommended) or Kotlin (the language you know best)?
-4. **The rest of the non-Anthropic roster:** GPT-6 Luna plus which 1–2 others? Pick in the M1 pilot based on
-   tool-calling reliability and cost. Fewer models means a bigger sample for each.
-5. **Hosting:** a home server or a small VPS for the always-on engine? Who can see the spectator site: public, or
-   invite-only?
-6. **Children at launch:** about 6 children start generation two early, but they also make generation one more
-   complex. Keep them?
-7. **Religion and meaning:** should there be any hint of it at launch (a chapel room, a few believers among the
-   values), or leave it fully emergent?
+1. **Stack:** confirm Go + Godot/GDScript (§17.2), or prefer C# everywhere and accept no web viewer until Godot ships
+   C# web export.
+2. **Default distribution:** Haiku 10 and the others 6 each (§13.3), or another split?
+3. **Streaming host:** test software rendering on the VPS, or use a separate machine with a GPU, when streaming comes
+   up (M6).
+4. **Invites:** how invite codes are issued and revoked. Probably a small admin command on the server.
