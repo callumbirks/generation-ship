@@ -1,6 +1,6 @@
 # Generation Ship: design
 
-**Status:** draft 5, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
+**Status:** draft 6, 2026-12-16. A record of decisions, not a task list. When a decision changes, update this doc.
 
 ## 1. What this is
 
@@ -49,6 +49,7 @@ as a read-only archive, and a new voyage can start (§3).
 | Hosting | An existing VPS running Dokploy, for both the server and the 24/7 stream (§15, §17) |
 | Spectators | **The 24/7 stream (YouTube, Kick or similar) is the main audience.** A small invite-only web viewer, with codes issued by hand (§15) |
 | Religion | Fully emergent. Nothing at launch hints at it |
+| Art direction | Low-resolution pixel-art cutaway of the decks, a sharp full-resolution overlay, and the stream framed as the ship's security cameras (§15.3) |
 | Audience | Researchers and spectators, read-only |
 
 ## 3. The voyage and time
@@ -719,6 +720,80 @@ The VPS has no GPU, so the plan is software rendering:
   on the VPS, at 720p and 1080p, before the viewer's look is fixed. If it's too heavy, the fallbacks are a lower
   resolution or frame rate, a simpler visual style, or a small separate machine with a GPU.
 
+### 15.3 Art direction
+
+The look has to work on a stream nobody can click on, often watched on a phone. It has to render in software on a VPS
+(§15.2), and it has to cover 100+ people who age over 150 years.
+
+#### Three layers
+
+1. **The world: a pixel-art cutaway.**
+   - A top-down, slightly angled view of each deck, with walls cut away so rooms can be seen into.
+   - **16 px tiles, drawn at 640×360 and scaled up 3× to 1080p** with nearest-neighbour filtering. The software renderer
+     only draws the small image, so this suits the VPS. Pixel art also compresses well for streaming.
+   - **A fixed palette of about 32 colours.** Everything uses it (asset packs, commissioned art, generated variation),
+     which keeps mixed sources consistent. **Fix the palette and tile size before buying or commissioning anything.**
+2. **The overlay: sharp, at full resolution.** Captions, private thoughts, the "now following" card, the ship-status
+   strip and the chronicle ticker are drawn at the output resolution, so text stays readable on a phone.
+3. **The framing: the ship's camera feed.**
+   - Each shot carries a small camera label, for example `CAM 07 · HYDROPONICS BAY 2 · Y34 D12 14:20`.
+   - The automatic director's scene changes (§15.1) are cuts between cameras.
+   - **Maintenance spaces have no cameras in the story.** There the feed is grainy or drops to "no signal" with
+     audio-only captions, which makes secret meetings feel secret.
+   - This framing is for viewers only. It never reaches agents (§12.6).
+
+#### Making the story visible
+
+- **Class you can read from clothing:**
+  - Founders wear Earth clothes in cream, gold and deep colours.
+  - Officers wear navy uniforms with insignia.
+  - Crew wear orange or grey coveralls.
+  - Earth clothes are an Earth good (§5): they wear out and are never replaced. Over the generations most people end up
+    in fabricator-made clothing with a limited palette, and a surviving Earth jacket becomes a status symbol you can see.
+- **Lighting shows the ship's condition:**
+  - Each deck has a mood: a warm habitat ring, harsh fluorescent crew decks, purple and green grow lights in
+    hydroponics, amber in engineering, dark crawlways lit only by flashlight cones.
+  - Power shortages dim the lights, and alarms flash red.
+  - Bad air shows as haze on that deck. Viewers can see the ship struggling without reading numbers.
+- **People are built from layers:**
+  - Each person combines body type, skin tone, face, hair, clothing and accessories. That gives 100+ distinct people
+    without drawing each one by hand.
+  - Children inherit features from both parents' layers, so families look related.
+  - Ageing is visible: greying hair and slower movement.
+  - The same layers produce a portrait for the "now following" card.
+  - Small icons appear above heads: speech, whisper, sleep ("z"), alarm ("!"). Thoughts always go in the overlay, never
+    over heads.
+- **Captions:**
+  - Spoken lines show the speaker's name in a colour.
+  - Whispers are dimmed and italic, marked "(whispered)".
+  - Speech in a room the camera isn't showing can still appear as audio-only captions.
+- **The outside of the ship:** one high-quality image of the ship drifting through a slowly moving starfield. It's the
+  opening shot, the idle filler when nothing much is happening, and the backdrop for EVA scenes on the hull.
+- **Animation is minimal:** 4-frame walk cycles, 2-frame work loops, doors that slide open.
+
+#### Practical rules
+
+- **Tile meaning is separate from tile art.** The ship file stores what a tile is ("airlock door", "grow bay"), never
+  which image to draw. The viewer maps meanings to art. Art can then change between voyages, and archived voyages can
+  be shown with newer art.
+- **Light for the software renderer:** use additive light sprites and simple colour modulation. Avoid Godot's real-time
+  2D lights with shadows and heavy shaders, which are expensive in software rendering. Target 30 fps.
+- **Audio:** per-deck ambient hum, alarm sounds and a quiet music loop. Every sound and track needs a licence that
+  allows 24/7 streaming and won't trigger copyright matching on the streaming platforms.
+- **Where the art comes from:** a consistent asset pack as the base, a commission for the key pieces (the ship
+  exterior and the base character layers), and generated variation on top. Licences must allow streaming and
+  monetisation.
+- **Fallback style:** a clean vector "ship console" look, with the ship as a glowing schematic and people as labelled
+  markers. It needs almost no art and is very light to render, but loses the warmth of seeing people. It's built anyway,
+  as the minimap in the overlay.
+
+#### Checking it early
+
+- The M0 streaming spike (§15.2) uses a rough version of this look: a low-res deck, a few light sprites and the overlay.
+  That way its CPU numbers reflect the real style.
+- Before any art is bought or commissioned, make a static mock of one stream frame and check the layout and
+  readability on a phone screen.
+
 ## 16. Research instrumentation
 
 Every metric is calculated from the event store after the fact. None of it affects the simulation.
@@ -842,7 +917,7 @@ logged as an event**, so analysis can account for them.
 
 | # | Milestone | Shows that |
 |---|---|---|
-| M0 | Engine skeleton in Rust (`sim-core` + `server`): ship-file loading, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents. Godot ship editor with export and Playtest, minimal viewer. **Streaming spike** on the VPS (§15.2). **No LLM.** | The world runs, the ship can be edited, the decline in the systems is tuned right, and streaming from the VPS is feasible |
+| M0 | Engine skeleton in Rust (`sim-core` + `server`): ship-file loading, movement, needs, systems decaying, STEWARD (doors, ledger, rations), event store, scripted agents. Godot ship editor with export and Playtest, minimal viewer. **Streaming spike** on the VPS using a rough version of the art direction, and a static mock of one stream frame (§15.2–15.3). **No LLM.** | The world runs, the ship can be edited, the decline in the systems is tuned right, and streaming from the VPS is feasible |
 | M1 | 12 LLM agents (2 per mind model) with a small set of actions (move, say, work, eat, give, take, terminal). Intent/interrupt loop, memory v1, prompt lint, fiction-break detector, cost meter and estimator | Every model passes the pilot gate (§13.2), and measured cost per decision replaces the estimates |
 | M2 | All 40 at launch: Charter, classes, credits, rations, access control, voyage configuration with model distribution. Viewer v1 | Class shows up in behaviour |
 | M3 | Conflict: attack, restrain, brig, theft, tampering, forensics. EVA risk. Event generator | Scheming and enforcement are possible and visible |
